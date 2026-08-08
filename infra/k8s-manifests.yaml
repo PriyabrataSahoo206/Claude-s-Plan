@@ -1,0 +1,138 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: releaseshield-gov
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: releaseshield-secrets
+  namespace: releaseshield-gov
+type: Opaque
+data:
+  # Base64 encodings of credentials
+  database-url: cG9zdGdyZXNxbDovL2FkbWluOnN1cGVyc2VjcmV0cGFzc3dvcmRAcmVsZWFzZXNoaWVsZC1kYjo1NDMyL3JlbGVhc2VzaGllbGRfZGI=
+  gemini-api-key: bXktc2VjcmV0LWFwaS1rZXk=
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: releaseshield-db
+  namespace: releaseshield-gov
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+      - name: db
+        image: ankane/pgvector:v0.5.1
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_DB
+          value: "releaseshield_db"
+        - name: POSTGRES_USER
+          value: "admin"
+        - name: POSTGRES_PASSWORD
+          value: "supersecretpassword"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: releaseshield-db
+  namespace: releaseshield-gov
+spec:
+  ports:
+  - port: 5432
+  selector:
+    app: db
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: releaseshield-api
+  namespace: releaseshield-gov
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+      - name: api
+        image: releaseshieldregistry.azurecr.io/api:latest
+        ports:
+        - containerPort: 8000
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: releaseshield-secrets
+              key: database-url
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: releaseshield-secrets
+              key: gemini-api-key
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: releaseshield-api
+  namespace: releaseshield-gov
+spec:
+  ports:
+  - port: 8000
+    targetPort: 8000
+  selector:
+    app: api
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: releaseshield-web
+  namespace: releaseshield-gov
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: releaseshieldregistry.azurecr.io/web:latest
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: releaseshield-web-service
+  namespace: releaseshield-gov
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 80
+    targetPort: 80
+  selector:
+    app: web

@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  database:
+    image: ankane/pgvector:v0.5.1 # PostgreSQL bundled with pgvector extensions
+    container_name: releaseshield-db
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: releaseshield_db
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: supersecretpassword
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - releaseshield-network
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../infra/Dockerfile.backend
+    container_name: releaseshield-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://admin:supersecretpassword@database:5432/releaseshield_db
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    depends_on:
+      - database
+    networks:
+      - releaseshield-network
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.frontend
+    container_name: releaseshield-web
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - releaseshield-network
+
+volumes:
+  pgdata:
+
+networks:
+  releaseshield-network:
+    driver: bridge

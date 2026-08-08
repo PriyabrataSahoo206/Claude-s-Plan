@@ -1,0 +1,58 @@
+name: ReleaseShield AI CI Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  frontend-and-server-check:
+    name: Frontend & Express Server Build & Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci || npm install
+
+      - name: Run TypeScript Typecheck & Lint
+        run: npm run lint
+
+      - name: Run ReleaseShield Core Integrity & API Verification Tests
+        run: npm run test:integrity
+
+      - name: Run Production Application Build
+        run: npm run build
+
+  backend-python-check:
+    name: Python FastAPI Backend Syntax & Integrity Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11 Environment
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+
+      - name: Verify Python Syntax & Modules Compilation
+        run: |
+          python -m py_compile backend/main.py
+          python -m py_compile backend/ml/predict.py
+          python -m py_compile backend/ml/train.py

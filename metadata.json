@@ -1,0 +1,8 @@
+{
+  "name": "ReleaseShield AI",
+  "description": "AI-Powered Release Governance Platform that predicts risky deployments before they reach production.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
